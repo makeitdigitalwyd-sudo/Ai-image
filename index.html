@@ -164,7 +164,7 @@
       .no-print {
         display: none !important;
       }
-      #view-designer, #view-settings {
+      #view-designer, #view-settings, #view-process {
         display: none !important;
       }
       #view-preview {
@@ -220,6 +220,11 @@
           <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
           <span>Quotation PDF</span>
         </button>
+        <button id="btn-tab-process" onclick="switchView('process')" class="tab-btn px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-200 hover:text-white flex items-center gap-1.5 transition cursor-pointer">
+          <i data-lucide="send" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Process &amp; Share</span>
+          <span class="sm:hidden">Share</span>
+        </button>
         <button id="btn-tab-settings" onclick="switchView('settings')" class="tab-btn px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-200 hover:text-white flex items-center gap-1.5 transition cursor-pointer">
           <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Company &amp; Terms</span>
@@ -228,6 +233,9 @@
       </nav>
 
       <div class="flex items-center gap-2 shrink-0">
+        <button onclick="switchView('process')" id="nav-status-pill" class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30 cursor-pointer hover:opacity-90">
+          Draft
+        </button>
         <div class="hidden md:flex flex-col items-end mr-1">
           <span class="text-[10px] uppercase tracking-wider text-slate-400">Net Total</span>
           <span id="nav-total" class="text-sm font-bold text-emerald-400">₹ 0</span>
@@ -312,6 +320,13 @@
             <h2 id="canvas-item-name" class="text-sm font-bold text-slate-800 truncate">Window</h2>
           </div>
           <div class="flex items-center gap-1.5">
+            <button onclick="exportCurrentItemDXF()" title="Export 2D CAD (.DXF for AutoCAD / DWG)" class="px-2 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-800 flex items-center gap-1 cursor-pointer">
+              <i data-lucide="compass" class="w-3 h-3 text-teal-700"></i>
+              DXF
+            </button>
+            <button onclick="exportCurrentItemSVG()" title="Export 2D Vector SVG" class="px-2 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer">
+              SVG
+            </button>
             <button onclick="duplicateSelectedItem()" title="Duplicate Item" class="p-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer">
               <i data-lucide="copy" class="w-3.5 h-3.5"></i>
             </button>
@@ -634,6 +649,14 @@
         <span>Ready for A4 Print / PDF with live 2D CAD drawings &amp; full specifications.</span>
       </div>
       <div class="flex items-center gap-2">
+        <button onclick="switchView('process')" class="px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+          WhatsApp / Share
+        </button>
+        <button onclick="exportAllItemsDXF()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+          Export CAD (.DXF)
+        </button>
         <button onclick="switchView('designer')" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">
           Back to Designer
         </button>
@@ -846,19 +869,282 @@
     </div>
   </main>
 
+  <!-- VIEW 4: PROCESSING, APPROVAL & DIRECT SHARE HUB -->
+  <main id="view-process" class="hidden flex-1 max-w-6xl w-full mx-auto p-3 sm:p-6 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg font-bold text-slate-900">Quotation Processing, Approval &amp; Direct Share</h1>
+        <p class="text-xs text-slate-500">Review quotation readiness, approve or flag revisions, export AutoCAD DXF drawings, and send directly via WhatsApp or Email.</p>
+      </div>
+      <div id="proc-current-badge" class="px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-300">
+        Draft
+      </div>
+    </div>
+
+    <!-- Status Pipeline Strip -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+      <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Quotation Workflow Status</h2>
+      <div id="status-pipeline-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2"></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left: Approval Decision & Readiness Checklist -->
+      <div class="lg:col-span-6 space-y-4">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h2 class="text-sm font-bold text-slate-900">Processing Decision (Is This Quotation OK?)</h2>
+            <span id="proc-updated-at" class="text-[11px] text-slate-400">Not reviewed yet</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="spec-label">Reviewed By / Staff Name</label>
+              <input id="proc-reviewer" type="text" class="spec-input" placeholder="e.g. Vishnu P K" />
+            </div>
+            <div>
+              <label class="spec-label">Client Response Ref. (Optional)</label>
+              <input id="proc-client-ref" type="text" class="spec-input" placeholder="e.g. Confirmed via call" />
+            </div>
+          </div>
+          <div>
+            <label class="spec-label">Processing / Revision Note</label>
+            <textarea id="proc-note" rows="2" class="spec-input" placeholder="e.g. Dimensions verified at site, ready to send — OR — Reduce W1 width to 1400mm"></textarea>
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <button onclick="recordDecision('approved')" class="py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              OK / Approve
+            </button>
+            <button onclick="recordDecision('revision')" class="py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+              Needs Revision
+            </button>
+            <button onclick="recordDecision('confirmed')" class="py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="package-check" class="w-4 h-4"></i>
+              Confirm Order
+            </button>
+          </div>
+        </div>
+
+        <!-- Automated Pre-Flight Checklist -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-2.5">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h2 class="text-sm font-bold text-slate-900">Pre-Flight Quality Check</h2>
+            <span id="preflight-score" class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">0/0 Passed</span>
+          </div>
+          <div id="preflight-list" class="space-y-2"></div>
+        </div>
+
+        <!-- Activity Log -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-2.5">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h2 class="text-sm font-bold text-slate-900">Processing History Log</h2>
+            <button onclick="clearProcessLog()" class="text-[11px] text-slate-400 hover:text-rose-600 cursor-pointer">Clear Log</button>
+          </div>
+          <div id="proc-history-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- Right: Direct Send (WhatsApp / Email / Native) & CAD Exports -->
+      <div class="lg:col-span-6 space-y-4">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <h2 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">Send Directly via WhatsApp &amp; Other Channels</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="spec-label">WhatsApp Phone (with Country Code)</label>
+              <input id="share-phone" type="text" class="spec-input font-semibold" placeholder="+91 98460 55440" />
+            </div>
+            <div>
+              <label class="spec-label">Recipient Email</label>
+              <input id="share-email" type="email" class="spec-input" placeholder="client@email.com" />
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="spec-label mb-0">Message Preview (Editable before sending)</label>
+              <button onclick="refreshShareMessage()" class="text-[11px] font-semibold hover:underline cursor-pointer" style="color: var(--brand);">Refresh Auto-Text</button>
+            </div>
+            <textarea id="share-message" rows="8" class="spec-input text-xs font-mono leading-relaxed"></textarea>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            <button onclick="sendViaWhatsApp()" class="py-2.5 px-2 rounded-lg bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="message-circle" class="w-4 h-4"></i>
+              WhatsApp
+            </button>
+            <button onclick="sendViaEmail()" class="py-2.5 px-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="mail" class="w-4 h-4"></i>
+              Email
+            </button>
+            <button onclick="copyShareMessage()" class="py-2.5 px-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              Copy Text
+            </button>
+            <button onclick="nativeShareQuote()" class="py-2.5 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="share-2" class="w-4 h-4"></i>
+              More Apps
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500">Tip: For sending the full visual PDF with 2D drawings on WhatsApp, click <strong>Print / Save PDF</strong> first, then attach the saved PDF inside WhatsApp.</p>
+        </div>
+
+        <!-- CAD / DWG-Compatible & Data Exports -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">CAD Drawing Exports (AutoCAD .DXF / DWG-Ready)</h2>
+              <p class="text-[11px] text-slate-500">Layered AutoCAD R12 ASCII DXF opens directly in AutoCAD, LibreCAD, FreeCAD &amp; DraftSight — use <em>Save As → .DWG</em> inside AutoCAD. Layers: <code>FRAME</code>, <code>MULLION</code>, <code>GLASS</code>, <code>OPENING_SYMBOL</code>, <code>GRILL</code>, <code>DIMENSIONS</code>, <code>LABELS</code>.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button onclick="exportAllItemsDXF()" class="p-3 rounded-xl border-2 border-teal-600 bg-teal-50/60 hover:bg-teal-100/70 text-left transition cursor-pointer">
+              <div class="flex items-center gap-2 font-bold text-xs text-teal-900">
+                <i data-lucide="compass" class="w-4 h-4 text-teal-700"></i>
+                Export All Items Sheet (.DXF)
+              </div>
+              <div class="text-[11px] text-teal-800/80 mt-1">All units side-by-side at 1:1 millimeter scale for fabrication.</div>
+            </button>
+            <button onclick="exportCurrentItemDXF()" class="p-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-left transition cursor-pointer">
+              <div class="flex items-center gap-2 font-bold text-xs text-slate-900">
+                <i data-lucide="file-code-2" class="w-4 h-4 text-slate-700"></i>
+                Export Current Item (.DXF)
+              </div>
+              <div class="text-[11px] text-slate-500 mt-1">Single 2D CAD elevation of the selected window or door.</div>
+            </button>
+            <button onclick="exportCurrentItemSVG()" class="p-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-left transition cursor-pointer">
+              <div class="flex items-center gap-2 font-bold text-xs text-slate-900">
+                <i data-lucide="image" class="w-4 h-4 text-slate-700"></i>
+                Download 2D Drawing (.SVG)
+              </div>
+              <div class="text-[11px] text-slate-500 mt-1">Crisp vector image for WhatsApp mockups, Illustrator or slides.</div>
+            </button>
+            <button onclick="exportScheduleCSV()" class="p-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-left transition cursor-pointer">
+              <div class="flex items-center gap-2 font-bold text-xs text-slate-900">
+                <i data-lucide="table" class="w-4 h-4 text-slate-700"></i>
+                Export Schedule (.CSV)
+              </div>
+              <div class="text-[11px] text-slate-500 mt-1">Complete item list, dimensions, specs &amp; totals for Excel/Sheets.</div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
   <!-- Preset Picker Modal -->
   <div id="preset-modal" class="no-print fixed inset-0 z-50 bg-slate-900/60 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full overflow-hidden">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
         <div>
-          <h3 class="text-sm font-bold text-slate-900">Add New Customized Steel Unit</h3>
-          <p class="text-xs text-slate-500">Pick a starting template — every panel, grill, dimension, and spec can be edited freely.</p>
+          <h3 class="text-sm font-bold text-slate-900">Add New Item — Create Custom or Pick Template</h3>
+          <p class="text-xs text-slate-500">Build a brand-new steel door/window from scratch or start from a ready template.</p>
         </div>
         <button onclick="closePresetModal()" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-600 cursor-pointer">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-      <div id="preset-modal-grid" class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[65vh] overflow-y-auto"></div>
+      <div class="p-4 space-y-4 max-h-[78vh] overflow-y-auto">
+        <!-- Create Custom Item From Scratch -->
+        <div class="rounded-xl border-2 border-teal-600/40 bg-teal-50/40 p-3.5 space-y-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="plus-square" class="w-4 h-4 text-teal-700"></i>
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-teal-900">Create Custom Item From Scratch</h4>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label class="spec-label">Area Code</label>
+              <input id="new-code" type="text" class="spec-input font-bold" placeholder="W2" />
+            </div>
+            <div class="col-span-2">
+              <label class="spec-label">Item Name</label>
+              <input id="new-name" type="text" class="spec-input font-semibold" placeholder="e.g. Custom Bedroom Steel Window" />
+            </div>
+            <div>
+              <label class="spec-label">Category</label>
+              <select id="new-category" class="spec-input">
+                <option value="Steel Window">Steel Window</option>
+                <option value="Steel Door">Steel Door</option>
+                <option value="Sliding Window">Sliding Window</option>
+                <option value="Sliding Door">Sliding Door</option>
+                <option value="Ventilator">Ventilator</option>
+                <option value="Fixed Partition">Fixed Partition</option>
+                <option value="Safety Grill">Safety Grill</option>
+                <option value="Steel Gate">Steel Gate</option>
+              </select>
+            </div>
+            <div>
+              <label class="spec-label">Width (mm)</label>
+              <input id="new-width" type="number" min="200" max="8000" step="10" value="1500" class="spec-input" />
+            </div>
+            <div>
+              <label class="spec-label">Height (mm)</label>
+              <input id="new-height" type="number" min="200" max="5000" step="10" value="1500" class="spec-input" />
+            </div>
+            <div>
+              <label class="spec-label">Rows</label>
+              <select id="new-rows" class="spec-input">
+                <option value="1">1 Row</option>
+                <option value="2" selected>2 Rows</option>
+                <option value="3">3 Rows</option>
+                <option value="4">4 Rows</option>
+              </select>
+            </div>
+            <div>
+              <label class="spec-label">Bays per Row</label>
+              <select id="new-cols" class="spec-input">
+                <option value="1">1 Bay</option>
+                <option value="2" selected>2 Bays</option>
+                <option value="3">3 Bays</option>
+                <option value="4">4 Bays</option>
+              </select>
+            </div>
+            <div>
+              <label class="spec-label">Default Panel Type</label>
+              <select id="new-panel-type" class="spec-input">
+                <option value="fixed">Fixed Glass</option>
+                <option value="casement_right">Openable Casement</option>
+                <option value="sliding_left">Sliding Shutter</option>
+                <option value="grilled_open">Grilled Opening</option>
+                <option value="louver">Steel Louver</option>
+                <option value="door_right">Single Steel Door</option>
+                <option value="double_door">Double Steel Door</option>
+              </select>
+            </div>
+            <div>
+              <label class="spec-label">Default Grill</label>
+              <select id="new-grill" class="spec-input">
+                <option value="none">No Grill</option>
+                <option value="horizontal">Horizontal Bars</option>
+                <option value="vertical">Vertical Bars</option>
+                <option value="grid">Square Box Grid</option>
+                <option value="diamond">Diamond Mesh</option>
+              </select>
+            </div>
+            <div>
+              <label class="spec-label">Pricing Basis</label>
+              <select id="new-pricing-mode" class="spec-input">
+                <option value="sqft">Per Sq.Ft</option>
+                <option value="piece">Per Piece</option>
+                <option value="kg">Per Kg</option>
+              </select>
+            </div>
+            <div>
+              <label class="spec-label">Rate (₹)</label>
+              <input id="new-rate" type="number" min="0" step="10" value="760" class="spec-input font-bold" />
+            </div>
+          </div>
+          <div class="flex justify-end pt-1">
+            <button onclick="createCustomItem()" class="px-4 py-2 rounded-lg text-xs font-bold text-white flex items-center gap-1.5 shadow-sm hover:opacity-90 cursor-pointer" style="background: var(--brand);">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              Create Custom Item &amp; Open in 2D Designer
+            </button>
+          </div>
+        </div>
+
+        <!-- Ready Templates -->
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Or Start From a Ready Template</h4>
+          <div id="preset-modal-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1271,6 +1557,16 @@
           '3. Hardware & Locks: 5 Years replacement warranty for manufacturing defects; paid service thereafter.',
           '4. Glass & Mesh: Breakage or physical damage after handover is excluded from warranty.'
         ],
+        workflow: {
+          status: 'draft',
+          reviewer: '',
+          clientRef: '',
+          lastNote: '',
+          updatedAt: '',
+          log: [
+            { status: 'draft', by: 'System', note: 'Quotation created with sample steel doors & windows', at: new Date().toLocaleString('en-IN') }
+          ]
+        },
         items: [
           PRESET_TEMPLATES[0].factory('W1'),
           PRESET_TEMPLATES[1].factory('SW1'),
@@ -1293,6 +1589,9 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0 && parsed.company && parsed.meta) {
+            if (!parsed.workflow) {
+              parsed.workflow = { status: 'draft', reviewer: '', clientRef: '', lastNote: '', updatedAt: '', log: [] };
+            }
             return parsed;
           }
         }
@@ -1717,11 +2016,12 @@
     // ---------------------------------------------------------
     function switchView(view) {
       currentView = view;
-      ['designer', 'preview', 'settings'].forEach(v => {
+      ['designer', 'preview', 'process', 'settings'].forEach(v => {
         document.getElementById('view-' + v).classList.toggle('hidden', v !== view);
         document.getElementById('btn-tab-' + v).classList.toggle('active', v === view);
       });
       if (view === 'preview') renderA4Preview();
+      if (view === 'process') renderProcessView();
       if (view === 'settings') populateSettingsForm();
       if (window.lucide) lucide.createIcons();
     }
@@ -1752,7 +2052,9 @@
       renderItemsList();
       renderQuickPresets();
       renderSelectedItem();
+      updateStatusPill();
       if (currentView === 'preview') renderA4Preview();
+      if (currentView === 'process') renderProcessView();
       if (window.lucide) lucide.createIcons();
     }
 
@@ -2634,9 +2936,12 @@
           </button>
         `;
       }).join('');
+      const codeInp = document.getElementById('new-code');
+      if (codeInp) codeInp.value = nextItemCode('W');
       const modal = document.getElementById('preset-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
     }
 
     function closePresetModal() {
@@ -2727,6 +3032,539 @@
       populateSettingsForm();
       renderAll();
       showToast('Reset to default sample quotation');
+    }
+
+
+    // ---------------------------------------------------------
+    // CREATE CUSTOM ITEM FROM SCRATCH
+    // ---------------------------------------------------------
+    function createCustomItem() {
+      const code = (document.getElementById('new-code').value || nextItemCode('W')).trim().toUpperCase();
+      const category = document.getElementById('new-category').value || 'Steel Window';
+      const name = (document.getElementById('new-name').value || `${category} (${code})`).trim();
+      const width = Math.max(200, Math.min(8000, parseInt(document.getElementById('new-width').value) || 1500));
+      const height = Math.max(200, Math.min(5000, parseInt(document.getElementById('new-height').value) || 1500));
+      const rowCount = Math.max(1, Math.min(4, parseInt(document.getElementById('new-rows').value) || 1));
+      const colCount = Math.max(1, Math.min(4, parseInt(document.getElementById('new-cols').value) || 1));
+      const panelType = document.getElementById('new-panel-type').value || 'fixed';
+      const grill = document.getElementById('new-grill').value || 'none';
+      const pricingMode = document.getElementById('new-pricing-mode').value || 'sqft';
+      const unitPrice = Math.max(0, parseFloat(document.getElementById('new-rate').value) || 0);
+
+      const autoLbl = {
+        fixed: 'F', casement_right: 'OR', sliding_left: 'SL',
+        grilled_open: 'GR', louver: 'LV', door_right: 'DR', double_door: 'DD'
+      }[panelType] || 'P';
+
+      const rH = Math.round(height / rowCount);
+      const cW = Math.round(width / colCount);
+      const rows = [];
+      for (let r = 0; r < rowCount; r++) {
+        const cells = [];
+        for (let c = 0; c < colCount; c++) {
+          cells.push({
+            id: uid('c'),
+            width: cW,
+            type: panelType,
+            grill: grill,
+            grillSpacing: 110,
+            mesh: false,
+            label: `${autoLbl}${r * colCount + c + 1}`,
+            tint: panelType === 'grilled_open' || panelType === 'louver' || panelType.includes('door') ? 'none' : 'clear'
+          });
+        }
+        rows.push({ id: uid('r'), height: rH, cells });
+      }
+
+      const newItem = {
+        id: uid('item'),
+        code,
+        name,
+        category,
+        qty: 1,
+        width,
+        height,
+        frameThickness: category.includes('Door') ? 65 : 50,
+        mullionThickness: 40,
+        frameColor: '#27313d',
+        pricingMode,
+        unitPrice,
+        estWeightKg: Math.round(calcAreaSqft({ width, height }) * 3.2),
+        specs: {
+          profile: category.includes('Door') ? '100×50×1.6 mm Heavy Door Frame' : '50×50×2.0 mm GI Square Tube',
+          gauge: '16 Gauge (1.6 mm) GI',
+          finish: 'Powder Coated — Matte Charcoal',
+          infill: category.includes('Door') ? '1.2mm PUF Insulated Steel Sheet' : '5mm Clear Toughened Glass',
+          grillSpec: grill === 'none' ? 'Not Applicable (No Grill)' : '12mm Solid Square Bar @ 110mm C/C',
+          hardware: 'SS 304 Heavy-Duty Hinges & Fittings',
+          locking: category.includes('Door') ? 'Multi-Point Mortise Security Lock' : 'Multi-Point Espagnolette Lock',
+          remarks: ''
+        },
+        rows
+      };
+
+      state.items.push(newItem);
+      selectedItemId = newItem.id;
+      selectedRowIdx = 0;
+      selectedCellIdx = 0;
+      document.getElementById('new-name').value = '';
+      closePresetModal();
+      saveState();
+      renderAll();
+      showToast(`Created ${newItem.code} — ${newItem.name}`);
+    }
+
+    // ---------------------------------------------------------
+    // QUOTATION PROCESSING / APPROVAL WORKFLOW
+    // ---------------------------------------------------------
+    const STATUS_META = {
+      draft:     { label: 'Draft',           cls: 'bg-slate-100 text-slate-800 border-slate-300',       pill: 'bg-slate-500/25 text-slate-200 border-slate-400/30' },
+      review:    { label: 'Pending Review',  cls: 'bg-blue-100 text-blue-800 border-blue-300',          pill: 'bg-blue-500/25 text-blue-200 border-blue-400/30' },
+      approved:  { label: 'Approved (OK)',   cls: 'bg-emerald-100 text-emerald-800 border-emerald-300', pill: 'bg-emerald-500/25 text-emerald-200 border-emerald-400/30' },
+      sent:      { label: 'Sent to Client',  cls: 'bg-indigo-100 text-indigo-800 border-indigo-300',    pill: 'bg-indigo-500/25 text-indigo-200 border-indigo-400/30' },
+      revision:  { label: 'Needs Revision',  cls: 'bg-amber-100 text-amber-800 border-amber-300',       pill: 'bg-amber-500/25 text-amber-200 border-amber-400/30' },
+      confirmed: { label: 'Order Confirmed', cls: 'bg-teal-700 text-white border-teal-800',             pill: 'bg-teal-500/30 text-teal-100 border-teal-300/40' },
+      rejected:  { label: 'Rejected',        cls: 'bg-rose-100 text-rose-800 border-rose-300',          pill: 'bg-rose-500/25 text-rose-200 border-rose-400/30' }
+    };
+
+    function ensureWorkflow() {
+      if (!state.workflow) {
+        state.workflow = { status: 'draft', reviewer: '', clientRef: '', lastNote: '', updatedAt: '', log: [] };
+      }
+      return state.workflow;
+    }
+
+    function updateStatusPill() {
+      const wf = ensureWorkflow();
+      const meta = STATUS_META[wf.status] || STATUS_META.draft;
+      const pill = document.getElementById('nav-status-pill');
+      if (pill) {
+        pill.className = `hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer hover:opacity-90 ${meta.pill}`;
+        pill.textContent = meta.label;
+      }
+    }
+
+    function setWorkflowStatus(statusKey, customNote) {
+      const wf = ensureWorkflow();
+      const meta = STATUS_META[statusKey] || STATUS_META.draft;
+      const by = (document.getElementById('proc-reviewer')?.value || wf.reviewer || state.meta.approvedBy || 'User').trim();
+      const note = (customNote !== undefined ? customNote : (document.getElementById('proc-note')?.value || '')).trim();
+      const now = new Date().toLocaleString('en-IN');
+      wf.status = statusKey;
+      wf.reviewer = by;
+      wf.clientRef = (document.getElementById('proc-client-ref')?.value || wf.clientRef || '').trim();
+      wf.lastNote = note;
+      wf.updatedAt = now;
+      wf.log = wf.log || [];
+      wf.log.unshift({ status: statusKey, by, note: note || `Marked as ${meta.label}`, at: now });
+      saveState();
+      updateStatusPill();
+      renderProcessView();
+      showToast(`Status updated: ${meta.label}`);
+    }
+
+    function recordDecision(statusKey) {
+      const note = (document.getElementById('proc-note')?.value || '').trim();
+      if (statusKey === 'revision' && !note) {
+        showToast('Add a short revision note first');
+        document.getElementById('proc-note')?.focus();
+        return;
+      }
+      setWorkflowStatus(statusKey, note);
+      if (document.getElementById('proc-note')) document.getElementById('proc-note').value = '';
+    }
+
+    function clearProcessLog() {
+      const wf = ensureWorkflow();
+      wf.log = [];
+      saveState();
+      renderProcessView();
+      showToast('History log cleared');
+    }
+
+    function buildPreflightChecks() {
+      const totals = calcTotals();
+      const paySum = (state.paymentTerms || []).reduce((s, p) => s + Number(p.pct || 0), 0);
+      const missingRate = state.items.some(i => (Number(i.unitPrice) || 0) <= 0);
+      const missingSpecs = state.items.some(i => !i.specs?.profile || !i.specs?.finish);
+      return [
+        { label: 'Client name & phone number entered', ok: !!(state.meta.clientName && state.meta.clientPhone) },
+        { label: 'Project name & quotation number set', ok: !!(state.meta.projectName && state.meta.quoteNo) },
+        { label: `All ${state.items.length} items have rates & non-zero total`, ok: state.items.length > 0 && !missingRate && totals.netAmount > 0 },
+        { label: 'Steel profile & finish specs filled on every item', ok: !missingSpecs },
+        { label: `Payment milestones sum to 100% (currently ${paySum}%)`, ok: Math.abs(paySum - 100) < 0.01 },
+        { label: 'Bank account & IFSC code configured', ok: !!(state.bank.accountNumber && state.bank.ifsc) }
+      ];
+    }
+
+    function renderProcessView() {
+      const wf = ensureWorkflow();
+      const meta = STATUS_META[wf.status] || STATUS_META.draft;
+      const badge = document.getElementById('proc-current-badge');
+      if (badge) {
+        badge.className = `px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider border ${meta.cls}`;
+        badge.textContent = meta.label;
+      }
+
+      const upd = document.getElementById('proc-updated-at');
+      if (upd) upd.textContent = wf.updatedAt ? `Updated ${wf.updatedAt}` : 'Not reviewed yet';
+
+      const revInp = document.getElementById('proc-reviewer');
+      if (revInp && !revInp.value) revInp.value = wf.reviewer || state.meta.approvedBy || '';
+      const refInp = document.getElementById('proc-client-ref');
+      if (refInp && !refInp.value) refInp.value = wf.clientRef || '';
+
+      const pipe = document.getElementById('status-pipeline-grid');
+      if (pipe) {
+        pipe.innerHTML = Object.entries(STATUS_META).map(([key, info]) => {
+          const active = wf.status === key;
+          return `<button onclick="setWorkflowStatus('${key}')" class="px-2 py-2 rounded-lg border text-[11px] font-bold text-center transition cursor-pointer ${active ? info.cls + ' ring-2 ring-offset-1 ring-slate-400' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'}">${escapeHtml(info.label)}</button>`;
+        }).join('');
+      }
+
+      const checks = buildPreflightChecks();
+      const passed = checks.filter(c => c.ok).length;
+      const scoreEl = document.getElementById('preflight-score');
+      if (scoreEl) {
+        scoreEl.textContent = `${passed}/${checks.length} Passed`;
+        scoreEl.className = `text-xs font-bold px-2 py-0.5 rounded-full ${passed === checks.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`;
+      }
+      const listEl = document.getElementById('preflight-list');
+      if (listEl) {
+        listEl.innerHTML = checks.map(ch => `
+          <div class="flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-lg border ${ch.ok ? 'border-emerald-200 bg-emerald-50/50 text-emerald-900' : 'border-amber-200 bg-amber-50/60 text-amber-900'}">
+            <span>${escapeHtml(ch.label)}</span>
+            <span class="font-bold shrink-0">${ch.ok ? 'OK' : 'Check'}</span>
+          </div>
+        `).join('');
+      }
+
+      const logEl = document.getElementById('proc-history-list');
+      if (logEl) {
+        const entries = wf.log || [];
+        logEl.innerHTML = entries.length === 0
+          ? `<div class="text-xs text-slate-400 italic">No processing updates yet.</div>`
+          : entries.map(e => {
+              const info = STATUS_META[e.status] || STATUS_META.draft;
+              return `
+                <div class="p-2 rounded-lg border border-slate-200 bg-slate-50 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${info.cls}">${escapeHtml(info.label)}</span>
+                    <span class="text-[10px] text-slate-400">${escapeHtml(e.at)}</span>
+                  </div>
+                  <div class="text-slate-800 mt-1">${escapeHtml(e.note)}</div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">By: ${escapeHtml(e.by || 'Staff')}</div>
+                </div>
+              `;
+            }).join('');
+      }
+
+      const phoneEl = document.getElementById('share-phone');
+      if (phoneEl && !phoneEl.value) phoneEl.value = state.meta.clientPhone || '';
+      const msgEl = document.getElementById('share-message');
+      if (msgEl && !msgEl.value) msgEl.value = buildShareMessage();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ---------------------------------------------------------
+    // DIRECT SHARING: WHATSAPP, EMAIL, COPY, NATIVE SHARE
+    // ---------------------------------------------------------
+    function buildShareMessage() {
+      const c = state.company;
+      const m = state.meta;
+      const totals = calcTotals();
+      const wf = ensureWorkflow();
+      const statusLabel = (STATUS_META[wf.status] || STATUS_META.draft).label;
+      const gstText = m.gstMode === 'inclusive' ? '(Incl. GST)' : m.gstMode === 'exclusive' ? `(Incl. ${m.gstRate}% GST)` : '';
+      const lines = [
+        `*${c.name}*`,
+        `Quotation No: ${m.quoteNo} | Status: ${statusLabel}`,
+        `Client: ${m.clientName}${m.clientLocation ? ' (' + m.clientLocation + ')' : ''}`,
+        `Project: ${m.projectName}`,
+        `Date: ${m.date} | Valid Until: ${m.validUntil}`,
+        `--------------------------------`,
+        ...state.items.map((it, idx) => {
+          const sqft = calcAreaSqft(it).toFixed(2);
+          return `${idx + 1}. *${it.code}* — ${it.name} | ${it.width}×${it.height}mm (${sqft} sqft) × ${it.qty} = *${formatINR(calcLineAmount(it))}*`;
+        }),
+        `--------------------------------`,
+        `Total Area: ${totals.totalSqft.toFixed(2)} Sq.Ft (${totals.totalQty} Units)`,
+        `*NET AMOUNT: ${formatINR(totals.netAmount)}* ${gstText}`,
+        `(${numberToIndianWords(totals.netAmount)})`,
+        `--------------------------------`,
+        `Payment: ${(state.paymentTerms || []).map(p => `${p.pct}%`).join(' / ')}`,
+        `Contact: ${m.contactPerson || c.phone}`
+      ];
+      return lines.join('\n');
+    }
+
+    function refreshShareMessage() {
+      const el = document.getElementById('share-message');
+      if (el) el.value = buildShareMessage();
+      showToast('Share message refreshed');
+    }
+
+    function cleanWhatsAppDigits(raw) {
+      const digits = String(raw || '').replace(/\D/g, '');
+      if (digits.length === 10) return '91' + digits;
+      return digits;
+    }
+
+    function sendViaWhatsApp() {
+      const msg = (document.getElementById('share-message')?.value || buildShareMessage()).trim();
+      const digits = cleanWhatsAppDigits(document.getElementById('share-phone')?.value || state.meta.clientPhone);
+      const url = digits
+        ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`
+        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(url, '_blank', 'noopener');
+      setWorkflowStatus('sent', `Opened WhatsApp share${digits ? ' to +' + digits : ''}`);
+    }
+
+    function sendViaEmail() {
+      const to = (document.getElementById('share-email')?.value || '').trim();
+      const msg = (document.getElementById('share-message')?.value || buildShareMessage()).trim();
+      const subject = `Quotation ${state.meta.quoteNo} — ${state.company.name} (${state.meta.projectName})`;
+      const mailUrl = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(msg)}`;
+      window.open(mailUrl, '_blank');
+      setWorkflowStatus('sent', `Opened Email draft${to ? ' to ' + to : ''}`);
+    }
+
+    function copyShareMessage() {
+      const msg = (document.getElementById('share-message')?.value || buildShareMessage()).trim();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).then(() => showToast('Quotation summary copied!')).catch(() => fallbackCopy(msg));
+      } else {
+        fallbackCopy(msg);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Quotation summary copied!');
+      } catch (e) {
+        showToast('Select text manually to copy');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function nativeShareQuote() {
+      const msg = (document.getElementById('share-message')?.value || buildShareMessage()).trim();
+      if (navigator.share) {
+        navigator.share({
+          title: `Quotation ${state.meta.quoteNo}`,
+          text: msg
+        }).then(() => showToast('Shared successfully')).catch(() => {});
+      } else {
+        copyShareMessage();
+        showToast('Copied text — paste into any app');
+      }
+    }
+
+    // ---------------------------------------------------------
+    // AUTOCAD R12 ASCII DXF EXPORTER (DWG-Compatible, 1:1 mm)
+    // ---------------------------------------------------------
+    function dxfLine(x1, y1, x2, y2, layer) {
+      return `0\nLINE\n8\n${layer}\n10\n${x1.toFixed(2)}\n20\n${y1.toFixed(2)}\n30\n0.0\n11\n${x2.toFixed(2)}\n21\n${y2.toFixed(2)}\n31\n0.0\n`;
+    }
+
+    function dxfRect(x, y, w, h, layer) {
+      return dxfLine(x, y, x + w, y, layer)
+           + dxfLine(x + w, y, x + w, y + h, layer)
+           + dxfLine(x + w, y + h, x, y + h, layer)
+           + dxfLine(x, y + h, x, y, layer);
+    }
+
+    function dxfText(x, y, h, text, layer) {
+      const clean = String(text || '').replace(/[^\x20-\x7E]/g, ' ');
+      return `0\nTEXT\n8\n${layer}\n10\n${x.toFixed(2)}\n20\n${y.toFixed(2)}\n30\n0.0\n40\n${h.toFixed(2)}\n1\n${clean}\n`;
+    }
+
+    function buildItemDXFEntities(item, ox, oy) {
+      let ent = '';
+      const W = Math.max(200, Number(item.width) || 1200);
+      const H = Math.max(200, Number(item.height) || 1200);
+      const ft = Math.max(20, Number(item.frameThickness) || 50);
+      const mt = Math.max(15, Number(item.mullionThickness) || 40);
+
+      ent += dxfRect(ox, oy, W, H, 'FRAME');
+      ent += dxfRect(ox + ft, oy + ft, W - ft * 2, H - ft * 2, 'FRAME');
+
+      const rows = item.rows || [];
+      const rowHSum = rows.reduce((s, r) => s + Math.max(50, Number(r.height) || 100), 0) || 1;
+      const availH = Math.max(10, (H - ft * 2) - Math.max(0, rows.length - 1) * mt);
+
+      let curTopY = oy + H - ft;
+      rows.forEach((row, rIdx) => {
+        const rH = (Math.max(50, Number(row.height) || 100) / rowHSum) * availH;
+        const botY = curTopY - rH;
+        const cells = row.cells || [];
+        const cellWSum = cells.reduce((s, c) => s + Math.max(50, Number(c.width) || 100), 0) || 1;
+        const availW = Math.max(10, (W - ft * 2) - Math.max(0, cells.length - 1) * mt);
+
+        if (rIdx < rows.length - 1) {
+          ent += dxfRect(ox + ft, botY - mt, W - ft * 2, mt, 'MULLION');
+        }
+
+        let curX = ox + ft;
+        cells.forEach((cell, cIdx) => {
+          const cW = (Math.max(50, Number(cell.width) || 100) / cellWSum) * availW;
+          if (cIdx < cells.length - 1) {
+            ent += dxfRect(curX + cW, botY, mt, rH, 'MULLION');
+          }
+
+          ent += dxfRect(curX, botY, cW, rH, cell.type === 'grilled_open' ? 'FRAME' : 'GLASS');
+
+          const cx = curX + cW / 2;
+          const cy = botY + rH / 2;
+
+          if (cell.type === 'casement_left') {
+            ent += dxfLine(curX, botY, curX + cW, cy, 'OPENING_SYMBOL');
+            ent += dxfLine(curX + cW, cy, curX, botY + rH, 'OPENING_SYMBOL');
+          } else if (cell.type === 'casement_right') {
+            ent += dxfLine(curX + cW, botY, curX, cy, 'OPENING_SYMBOL');
+            ent += dxfLine(curX, cy, curX + cW, botY + rH, 'OPENING_SYMBOL');
+          } else if (cell.type === 'top_hung') {
+            ent += dxfLine(curX, botY + rH, cx, botY, 'OPENING_SYMBOL');
+            ent += dxfLine(cx, botY, curX + cW, botY + rH, 'OPENING_SYMBOL');
+          } else if (cell.type === 'bottom_hung') {
+            ent += dxfLine(curX, botY, cx, botY + rH, 'OPENING_SYMBOL');
+            ent += dxfLine(cx, botY + rH, curX + cW, botY, 'OPENING_SYMBOL');
+          } else if (cell.type === 'sliding_left' || cell.type === 'sliding_right') {
+            const dir = cell.type === 'sliding_left' ? -1 : 1;
+            const len = Math.min(cW * 0.35, 220);
+            ent += dxfLine(cx - dir * len / 2, cy, cx + dir * len / 2, cy, 'OPENING_SYMBOL');
+            ent += dxfLine(cx + dir * len / 2, cy, cx + dir * len / 2 - dir * 45, cy + 30, 'OPENING_SYMBOL');
+            ent += dxfLine(cx + dir * len / 2, cy, cx + dir * len / 2 - dir * 45, cy - 30, 'OPENING_SYMBOL');
+          } else if (cell.type === 'louver') {
+            const slats = Math.max(3, Math.floor(rH / 80));
+            for (let i = 1; i < slats; i++) {
+              const ly = botY + (rH / slats) * i;
+              ent += dxfLine(curX + 10, ly, curX + cW - 10, ly, 'OPENING_SYMBOL');
+            }
+          } else if (cell.type === 'double_door') {
+            ent += dxfLine(cx, botY, cx, botY + rH, 'MULLION');
+          }
+
+          const g = cell.grill || 'none';
+          const sp = Math.max(40, Number(cell.grillSpacing) || 100);
+          if (g === 'horizontal' || g === 'grid' || g === 'slatted') {
+            for (let gy = botY + sp; gy < botY + rH - 5; gy += sp) {
+              ent += dxfLine(curX, gy, curX + cW, gy, 'GRILL');
+            }
+          }
+          if (g === 'vertical' || g === 'grid') {
+            for (let gx = curX + sp; gx < curX + cW - 5; gx += sp) {
+              ent += dxfLine(gx, botY, gx, botY + rH, 'GRILL');
+            }
+          }
+          if (g === 'diamond') {
+            for (let d = -rH; d < cW + rH; d += sp * 1.4) {
+              const xA = Math.max(curX, curX + d);
+              const xB = Math.min(curX + cW, curX + d + rH);
+              if (xB > xA) {
+                ent += dxfLine(xA, botY + (xA - (curX + d)), xB, botY + (xB - (curX + d)), 'GRILL');
+              }
+            }
+          }
+
+          ent += dxfText(cx - 40, cy - 18, 42, cell.label || '', 'LABELS');
+          curX += cW + mt;
+        });
+
+        ent += dxfLine(ox - 120, botY, ox - 120, curTopY, 'DIMENSIONS');
+        ent += dxfLine(ox - 150, botY, ox - 20, botY, 'DIMENSIONS');
+        ent += dxfLine(ox - 150, curTopY, ox - 20, curTopY, 'DIMENSIONS');
+        ent += dxfText(ox - 230, (botY + curTopY) / 2 - 20, 42, `${Math.round(row.height)}`, 'DIMENSIONS');
+
+        curTopY = botY - mt;
+      });
+
+      ent += dxfLine(ox, oy - 160, ox + W, oy - 160, 'DIMENSIONS');
+      ent += dxfText(ox + W / 2 - 80, oy - 230, 56, `${W} mm`, 'DIMENSIONS');
+      ent += dxfLine(ox - 300, oy, ox - 300, oy + H, 'DIMENSIONS');
+      ent += dxfText(ox - 470, oy + H / 2 - 25, 56, `${H} mm`, 'DIMENSIONS');
+
+      ent += dxfText(ox, oy - 360, 72, `${item.code} - ${item.name}`, 'LABELS');
+      ent += dxfText(ox, oy - 445, 44, `${item.width}x${item.height}mm | ${calcAreaSqft(item).toFixed(2)} SqFt | Qty: ${item.qty} | ${item.specs.profile || ''}`, 'LABELS');
+      return ent;
+    }
+
+    function wrapDXF(entities) {
+      const layerDef = (name, color) =>
+        `0\nLAYER\n2\n${name}\n70\n0\n62\n${color}\n6\nCONTINUOUS\n`;
+      return `0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n`
+        + `0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n7\n`
+        + layerDef('FRAME', 7)
+        + layerDef('MULLION', 8)
+        + layerDef('GLASS', 4)
+        + layerDef('OPENING_SYMBOL', 3)
+        + layerDef('GRILL', 1)
+        + layerDef('DIMENSIONS', 2)
+        + layerDef('LABELS', 7)
+        + `0\nENDTAB\n0\nENDSEC\n`
+        + `0\nSECTION\n2\nENTITIES\n${entities}0\nENDSEC\n0\nEOF\n`;
+    }
+
+    function triggerDownload(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCurrentItemDXF() {
+      const item = getSelectedItem();
+      if (!item) return;
+      const dxf = wrapDXF(buildItemDXFEntities(item, 0, 0));
+      const safeName = `${state.meta.quoteNo || 'quote'}_${item.code}`.replace(/[^a-z0-9-_]/gi, '_');
+      triggerDownload(dxf, `${safeName}.dxf`, 'application/dxf');
+      showToast(`Exported ${safeName}.dxf (AutoCAD / DWG-ready)`);
+    }
+
+    function exportAllItemsDXF() {
+      let entities = '';
+      let offsetX = 0;
+      state.items.forEach(item => {
+        entities += buildItemDXFEntities(item, offsetX, 0);
+        offsetX += (Number(item.width) || 1200) + 900;
+      });
+      const dxf = wrapDXF(entities);
+      const safeName = `${state.meta.quoteNo || 'quote'}_ALL_CAD_ELEVATIONS`.replace(/[^a-z0-9-_]/gi, '_');
+      triggerDownload(dxf, `${safeName}.dxf`, 'application/dxf');
+      showToast(`Exported all ${state.items.length} items to ${safeName}.dxf`);
+    }
+
+    function exportCurrentItemSVG() {
+      const item = getSelectedItem();
+      if (!item) return;
+      const svg = renderCADSVG(item, { interactive: false, compact: false });
+      const safeName = `${state.meta.quoteNo || 'quote'}_${item.code}`.replace(/[^a-z0-9-_]/gi, '_');
+      triggerDownload(svg, `${safeName}.svg`, 'image/svg+xml');
+      showToast(`Exported ${safeName}.svg`);
+    }
+
+    function exportScheduleCSV() {
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const headers = ['SL', 'Code', 'Item Name', 'Category', 'Width (mm)', 'Height (mm)', 'Area (SqFt)', 'Qty', 'Pricing Mode', 'Rate (INR)', 'Line Total (INR)', 'Profile', 'Gauge', 'Finish', 'Infill', 'Grill Spec', 'Hardware', 'Locking'];
+      const rows = state.items.map((it, i) => [
+        i + 1, it.code, it.name, it.category, it.width, it.height, calcAreaSqft(it).toFixed(2), it.qty,
+        it.pricingMode, it.unitPrice, Math.round(calcLineAmount(it)),
+        it.specs.profile, it.specs.gauge, it.specs.finish, it.specs.infill, it.specs.grillSpec, it.specs.hardware, it.specs.locking
+      ]);
+      const csv = [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\n');
+      const safeName = `${state.meta.quoteNo || 'quote'}_schedule`.replace(/[^a-z0-9-_]/gi, '_');
+      triggerDownload(csv, `${safeName}.csv`, 'text/csv;charset=utf-8');
+      showToast(`Exported ${safeName}.csv`);
     }
 
     // Initialize app on load
